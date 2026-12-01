@@ -14,7 +14,16 @@ public class SchedulingRules {
 
     /** Throws ValidationException unless end is after start (UC-2 step 4 / alt 4a). */
     public void checkTimeRange(LocalTime start, LocalTime end) {
-        throw new UnsupportedOperationException("Not implemented");
+        if (start == null) {
+            throw new ValidationException("startTime", "Enter a start time.");
+        }
+        if (end == null) {
+            throw new ValidationException("endTime", "Enter an end time.");
+        }
+        if (!end.isAfter(start)) {   // equal times are rejected too: an event must last at least one minute
+            throw new ValidationException("endTime",
+                    "The end time (" + end + ") must be after the start time (" + start + ").");
+        }
     }
 
     /**
@@ -22,7 +31,11 @@ public class SchedulingRules {
      * (UC-4 step 4 / alt 4a). The message states the room's maximum capacity. Equal capacity is allowed.
      */
     public void checkRoomCapacity(Room room, Event event) {
-        throw new UnsupportedOperationException("Not implemented");
+        if (room.getCapacity() < event.getMaxCapacity()) {
+            throw new BusinessRuleException(room.getName() + " holds at most " + room.getCapacity()
+                    + " people, but \"" + event.getName() + "\" needs " + event.getMaxCapacity()
+                    + ". Choose a larger room or lower the event's capacity.");
+        }
     }
 
     /**
@@ -30,7 +43,7 @@ public class SchedulingRules {
      * Back-to-back ranges (one ends when the other starts) do not overlap (Design §5.2).
      */
     public boolean overlaps(LocalTime startA, LocalTime endA, LocalTime startB, LocalTime endB) {
-        throw new UnsupportedOperationException("Not implemented");
+        return startA.isBefore(endB) && endA.isAfter(startB);
     }
 
     /**
@@ -38,11 +51,20 @@ public class SchedulingRules {
      * itself, is on the same date and overlaps it (UC-4 step 5 / alt 5a).
      */
     public void checkNoOverlap(Event event, List<Event> roomEvents) {
-        throw new UnsupportedOperationException("Not implemented");
+        for (Event other : roomEvents) {
+            boolean sameEvent = other.getEventId() == event.getEventId();
+            boolean sameDay = other.getDate().equals(event.getDate());
+            if (!sameEvent && sameDay
+                    && overlaps(event.getStartTime(), event.getEndTime(), other.getStartTime(), other.getEndTime())) {
+                throw new BusinessRuleException("This room is already booked for \"" + other.getName() + "\" from "
+                        + other.getStartTime() + " to " + other.getEndTime() + " on " + other.getDate()
+                        + ". Choose another room or time.");
+            }
+        }
     }
 
     /** True if another confirmed seat fits: confirmedCount &lt; maxCapacity (UC-5 step 3, NFR-4(3)). */
     public boolean hasSeat(int confirmedCount, int maxCapacity) {
-        throw new UnsupportedOperationException("Not implemented");
+        return confirmedCount < maxCapacity;
     }
 }
