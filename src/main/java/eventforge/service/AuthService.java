@@ -6,8 +6,11 @@ import eventforge.dao.UserDao;
 import eventforge.model.Attendee;
 import eventforge.model.Role;
 import eventforge.model.User;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Logs users in and holds the current session (NFR-5, Design §8). Other services call requireRole or
@@ -15,6 +18,11 @@ import java.util.Set;
  * Only one session is active at a time: logging in as staff ends any attendee session, and the reverse.
  */
 public class AuthService {
+    /** Shortest password accepted for a new staff account. */
+    public static final int MIN_PASSWORD_LENGTH = 8;
+    /** One message for every failed staff login, so the screen does not reveal which part was wrong. */
+    static final String BAD_LOGIN = "Incorrect username or password.";
+
     private final DatabaseManager db;
     private final UserDao userDao;
     private final AttendeeDao attendeeDao;
@@ -34,7 +42,20 @@ public class AuthService {
      * username or a wrong password, so the screen does not reveal which one was wrong.
      */
     public User login(String username, String password) {
-        throw new UnsupportedOperationException("Not implemented");
+        logout();                                         // a failed attempt never leaves an old session open
+        String name = InputValidator.requireText("username", username);
+        InputValidator.requireText("password", password);
+
+        Optional<User> account = db.inTransaction(connection -> userDao.findByUsername(connection, name));
+        if (account.isEmpty()) {
+            throw new ValidationException(BAD_LOGIN);
+        }
+        User user = account.get();
+        if (!hasher.matches(password, user.getSalt(), user.getPasswordHash())) {
+            throw new ValidationException(BAD_LOGIN);
+        }
+        currentUser = user;
+        return user;
     }
 
     /**
@@ -42,25 +63,40 @@ public class AuthService {
      * no password (Design §7). Throws ValidationException if the pair does not match a record.
      */
     public Attendee loginAttendee(int attendeeId, String email) {
-        throw new UnsupportedOperationException("Not implemented");
+        logout();
+        String typedEmail = InputValidator.requireText("email", email);
+        Optional<Attendee> record = db.inTransaction(connection -> attendeeDao.findById(connection, attendeeId));
+        if (record.isEmpty() || !record.get().getEmail().equalsIgnoreCase(typedEmail)) {
+            throw new ValidationException("That attendee ID and email do not match our records.");
+        }
+        currentAttendee = record.get();
+        return currentAttendee;
     }
 
     /** Ends the current session, staff or attendee. */
     public void logout() {
-        throw new UnsupportedOperationException("Not implemented");
+        currentUser = null;
+        currentAttendee = null;
     }
 
     public Optional<User> getCurrentUser() {
-        throw new UnsupportedOperationException("Not implemented");
+        return Optional.ofNullable(currentUser);
     }
 
     public Optional<Attendee> getCurrentAttendee() {
-        throw new UnsupportedOperationException("Not implemented");
+        return Optional.ofNullable(currentAttendee);
     }
 
     /** Throws AccessDeniedException unless a staff user is logged in with one of the allowed roles. */
     public User requireRole(Role... allowed) {
-        throw new UnsupportedOperationException("Not implemented");
+        if (currentUser == null) {
+            throw new AccessDeniedException("Please log in as an Organizer or Event Staff member to do this.");
+        }
+        if (!Arrays.asList(allowed).contains(currentUser.getRole())) {
+            String who = Arrays.stream(allowed).map(AuthService::roleName).collect(Collectors.joining(" or "));
+            throw new AccessDeniedException("Only " + who + " accounts can do this.");
+        }
+        return currentUser;
     }
 
     /**
@@ -68,7 +104,10 @@ public class AuthService {
      * Attendee operations take their ID from here, never from free-form input (Design §8).
      */
     public int requireAttendee() {
-        throw new UnsupportedOperationException("Not implemented");
+        if (currentAttendee == null) {
+            throw new AccessDeniedException("Please sign in with your attendee ID and email to do this.");
+        }
+        return currentAttendee.getAttendeeId();
     }
 
     /**
@@ -76,11 +115,39 @@ public class AuthService {
      * search/edit attendees, view events, check in.
      */
     public Set<Permission> permissionsFor(Role role) {
-        throw new UnsupportedOperationException("Not implemented");
+        if (role == null) {
+            return EnumSet.noneOf(Permission.class);
+        }
+        return switch (role) {
+            case ORGANIZER -> EnumSet.allOf(Permission.class);
+            case EVENT_STAFF -> EnumSet.of(Permission.REGISTER_ATTENDEE, Permission.SEARCH_EDIT_ATTENDEE,
+                    Permission.VIEW_EVENTS, Permission.CHECK_IN);
+        };
     }
 
     /** Creates a staff account with a new salt and hash. Organizer only. Used for setup and the demo data. */
     public User createUser(String username, String password, Role role) {
-        throw new UnsupportedOperationException("Not implemented");
+        requireRole(Role.ORGANIZER);
+        String name = InputValidator.requireText("username", username);
+        InputValidator.requireText("password", password);
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            throw new ValidationException("password",
+                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters long.");
+        }
+        if (role == null) {
+            throw new ValidationException("role", "Choose a role for the new account.");
+        }
+        return db.inTransaction(connection -> {
+            if (userDao.findByUsername(connection, name).isPresent()) {
+                throw new ValidationException("username", "The username \"" + name + "\" is already taken.");
+            }
+            String salt = hasher.newSalt();
+            return userDao.insert(connection, new User(name, hasher.hash(password, salt), salt, role));
+        });
+    }
+
+    /** "ORGANIZER" -> "Organizer", "EVENT_STAFF" -> "Event Staff", for messages. */
+    private static String roleName(Role role) {
+        return role == Role.ORGANIZER ? "Organizer" : "Event Staff";
     }
 }
