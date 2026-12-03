@@ -1,6 +1,16 @@
 package eventforge.dao;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import org.sqlite.SQLiteConfig;
 
 /**
  * Opens connections to the SQLite file, creates the schema on first run and supplies the transaction helper
@@ -27,14 +37,20 @@ public class DatabaseManager {
      * PRAGMA foreign_keys = ON, PRAGMA synchronous = FULL, the busy timeout, and auto-commit off (NFR-3).
      */
     public Connection openConnection() {
-        // TODO P8: DriverManager.getConnection(jdbcUrl); run the PRAGMAs; setAutoCommit(false).
-        throw new UnsupportedOperationException("Not implemented");
+        return open(SQLiteConfig.TransactionMode.DEFERRED);
     }
 
     /** Runs schema.sql if the tables do not exist yet. Safe to call on every start (CREATE ... IF NOT EXISTS). */
     public void createSchema() {
-        // TODO P8: read SCHEMA_RESOURCE, split into statements (triggers contain ';' inside BEGIN...END), run them.
-        throw new UnsupportedOperationException("Not implemented");
+        List<String> statements = splitStatements(readResource(SCHEMA_RESOURCE));
+        inTransaction(connection -> {
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : statements) {
+                    statement.execute(sql);
+                }
+            }
+            return null;
+        });
     }
 
     /**
@@ -43,8 +59,7 @@ public class DatabaseManager {
      * exception. The services turn trigger aborts into BusinessRuleException.
      */
     public <T> T inTransaction(TransactionWork<T> work) {
-        // TODO P8: open connection, run work, commit; on exception roll back and rethrow; always close.
-        throw new UnsupportedOperationException("Not implemented");
+        return run(SQLiteConfig.TransactionMode.DEFERRED, work);
     }
 
     /**
@@ -52,7 +67,96 @@ public class DatabaseManager {
      * Used by event registration so the seat-count check and the insert are one atomic step (UC-5, Design §6.1).
      */
     public <T> T inImmediateTransaction(TransactionWork<T> work) {
-        // TODO P8: as inTransaction, but execute "BEGIN IMMEDIATE" first (with auto-commit on, then off).
-        throw new UnsupportedOperationException("Not implemented");
+        return run(SQLiteConfig.TransactionMode.IMMEDIATE, work);
+    }
+
+    /** Opens a connection, runs work, then commits; on any exception rolls back and rethrows. Always closes. */
+    private <T> T run(SQLiteConfig.TransactionMode mode, TransactionWork<T> work) {
+        try (Connection connection = open(mode)) {
+            try {
+                T result = work.run(connection);
+                connection.commit();
+                return result;
+            } catch (SQLException e) {
+                rollbackQuietly(connection);
+                throw new DataAccessException("Database operation failed", e);
+            } catch (RuntimeException | Error e) {
+                rollbackQuietly(connection);
+                throw e;
+            }
+        } catch (SQLException e) {                   // opening or closing the connection failed
+            throw new DataAccessException("Could not use the database at " + jdbcUrl, e);
+        }
+    }
+
+    /**
+     * Opens a connection with the NFR-3/NFR-4 settings. The settings are passed to the driver when the connection
+     * opens, because SQLite ignores PRAGMA foreign_keys inside a transaction. With auto-commit off, the driver
+     * starts each transaction with BEGIN DEFERRED or BEGIN IMMEDIATE, as chosen by mode.
+     */
+    private Connection open(SQLiteConfig.TransactionMode mode) {
+        SQLiteConfig config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        config.setSynchronous(SQLiteConfig.SynchronousMode.FULL);
+        config.setBusyTimeout(BUSY_TIMEOUT_MS);
+        config.setTransactionMode(mode);
+        try {
+            Connection connection = DriverManager.getConnection(jdbcUrl, config.toProperties());
+            connection.setAutoCommit(false);
+            return connection;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not open the database at " + jdbcUrl, e);
+        }
+    }
+
+    private static void rollbackQuietly(Connection connection) {
+        try {
+            connection.rollback();
+        } catch (SQLException ignored) {
+            // The original exception matters more; SQLite rolls back anyway when the connection closes.
+        }
+    }
+
+    /** Reads a text file from the classpath. */
+    private static String readResource(String resource) {
+        try (InputStream in = DatabaseManager.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing resource: " + resource);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Splits a SQL script into statements. A statement ends with ';' at the end of a line, except inside a
+     * CREATE TRIGGER block, which ends at its "END;" line (the trigger body contains its own ';').
+     * Lines starting with "--" are comments and are skipped.
+     */
+    static List<String> splitStatements(String script) {
+        List<String> statements = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inTrigger = false;
+        for (String line : script.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("--")) {
+                continue;
+            }
+            current.append(line).append('\n');
+            if (trimmed.toUpperCase().startsWith("CREATE TRIGGER")) {
+                inTrigger = true;
+            }
+            boolean ends = inTrigger ? trimmed.equalsIgnoreCase("END;") : trimmed.endsWith(";");
+            if (ends) {
+                statements.add(current.toString());
+                current.setLength(0);
+                inTrigger = false;
+            }
+        }
+        if (!current.toString().isBlank()) {
+            statements.add(current.toString());
+        }
+        return statements;
     }
 }
