@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Day-of check-in (UC-7). Organizer or Event Staff. -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="eventforge.ui.CheckInController" styleClass="screen" spacing="12">
+  <Label text="Check-in" styleClass="title"/>
+  <HBox spacing="10">
+    <TextField fx:id="query" promptText="Badge ID or name" onAction="#onSearch" prefWidth="320"/>
+    <Button text="Search" onAction="#onSearch" styleClass="primary"/>
+  </HBox>
+  <Label fx:id="status" styleClass="muted" wrapText="true"/>
+  <TableView fx:id="results" VBox.vgrow="ALWAYS">
+    <columns>
+      <TableColumn fx:id="idColumn" text="Badge ID" prefWidth="90"/>
+      <TableColumn fx:id="nameColumn" text="Name" prefWidth="240"/>
+      <TableColumn fx:id="badgeColumn" text="Badge" prefWidth="100"/>
+      <TableColumn fx:id="presentColumn" text="Convention" prefWidth="110"/>
+    </columns>
+    <placeholder><Label text="Search by badge ID or name."/></placeholder>
+  </TableView>
+  <HBox spacing="10" alignment="CENTER_LEFT">
+    <Button text="Check In to Convention" onAction="#onCheckIn" styleClass="primary"/>
+    <Label text="or event:"/>
+    <ComboBox fx:id="event" promptText="Choose an event…" prefWidth="360"/>
+    <Button text="Check In to Event" onAction="#onCheckInToEvent"/>
+  </HBox>
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+</VBox>

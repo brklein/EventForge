@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Create or edit an event (UC-2). Opened as a dialog from the Event List. -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="eventforge.ui.EventFormController" styleClass="screen" spacing="14" prefWidth="520">
+  <Label fx:id="heading" text="New event" styleClass="title"/>
+  <GridPane hgap="12" vgap="10">
+    <columnConstraints><ColumnConstraints minWidth="110"/><ColumnConstraints hgrow="ALWAYS"/></columnConstraints>
+    <Label text="Name *" GridPane.rowIndex="0"/>
+    <TextField fx:id="name" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+    <Label text="Description" GridPane.rowIndex="1"/>
+    <TextArea fx:id="description" prefRowCount="3" wrapText="true" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+    <Label text="Date *" GridPane.rowIndex="2"/>
+    <TextField fx:id="date" promptText="YYYY-MM-DD" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+    <Label text="Start time *" GridPane.rowIndex="3"/>
+    <TextField fx:id="startTime" promptText="HH:MM, 24-hour" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+    <Label text="End time *" GridPane.rowIndex="4"/>
+    <TextField fx:id="endTime" promptText="HH:MM, 24-hour" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+    <Label text="Max capacity *" GridPane.rowIndex="5"/>
+    <TextField fx:id="maxCapacity" promptText="Whole number, such as 25" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+  </GridPane>
+  <Label text="New events start as Unassigned. Use Assign Room to schedule one." styleClass="muted"/>
+  <HBox spacing="10">
+    <Button text="Save" defaultButton="true" onAction="#onSave" styleClass="primary"/>
+    <Button text="Cancel" cancelButton="true" onAction="#onCancel"/>
+  </HBox>
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+</VBox>

@@ -14,7 +14,8 @@ public record EventAttendance(int eventId, String eventName, LocalDate date, Str
 
     /** This row's values in the same order as csvHeader(). */
     public List<String> toCsvRow() {
-        // TODO P8: return the fields as text, in csvHeader() order.
-        throw new UnsupportedOperationException("Not implemented");
+        return List.of(String.valueOf(eventId), eventName, date.toString(), roomName == null ? "" : roomName,
+                String.valueOf(maxCapacity), String.valueOf(confirmed), String.valueOf(waitlisted),
+                String.valueOf(checkedIn));
     }
 }

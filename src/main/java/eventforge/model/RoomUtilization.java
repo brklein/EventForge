@@ -13,7 +13,7 @@ public record RoomUtilization(int roomId, String roomName, int capacity,
 
     /** This row's values in the same order as csvHeader(). */
     public List<String> toCsvRow() {
-        // TODO P8: return the fields as text, in csvHeader() order.
-        throw new UnsupportedOperationException("Not implemented");
+        return List.of(String.valueOf(roomId), roomName, String.valueOf(capacity), String.valueOf(scheduledEvents),
+                String.valueOf(scheduledMinutes), String.valueOf(confirmedSeats));
     }
 }

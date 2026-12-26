@@ -23,7 +23,7 @@
     <sqlite.version>3.53.2.1</sqlite.version>
     <junit.version>6.1.3</junit.version>
 
-    <!-- Class that starts the JavaFX application. Not written yet, so mvn javafx:run fails until it exists. -->
+    <!-- Class that starts the JavaFX application. -->
     <app.mainClass>eventforge.ui.App</app.mainClass>
   </properties>
 
@@ -99,7 +99,7 @@
           <mainClass>${app.mainClass}</mainClass>
           <options>
             <!-- Same native-access flag as the tests, for JavaFX and SQLite at run time. -->
-            <option>--enable-native-access=ALL-UNNAMED</option>
+            <option>--enable-native-access=ALL-UNNAMED,javafx.graphics</option>
           </options>
         </configuration>
       </plugin>

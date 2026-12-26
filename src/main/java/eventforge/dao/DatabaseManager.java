@@ -20,6 +20,8 @@ import org.sqlite.SQLiteConfig;
 public class DatabaseManager {
     /** Location of the schema script on the classpath (src/main/resources/db/schema.sql). */
     public static final String SCHEMA_RESOURCE = "/db/schema.sql";
+    /** Demonstration data loaded into an empty database (src/main/resources/db/seed.sql). */
+    public static final String SEED_RESOURCE = "/db/seed.sql";
     /** How long, in milliseconds, a second writer waits for the database lock before failing. */
     public static final int BUSY_TIMEOUT_MS = 5000;
 
@@ -46,6 +48,27 @@ public class DatabaseManager {
         inTransaction(connection -> {
             try (Statement statement = connection.createStatement()) {
                 for (String sql : statements) {
+                    statement.execute(sql);
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Loads the demonstration data in seed.sql when the conventions table is empty, so a new install opens
+     * with one convention, two staff accounts, rooms and events. Does nothing on later starts.
+     */
+    public void loadSeedDataIfEmpty() {
+        inTransaction(connection -> {
+            try (Statement statement = connection.createStatement();
+                 var rows = statement.executeQuery("SELECT COUNT(*) FROM conventions")) {
+                if (rows.next() && rows.getInt(1) > 0) {
+                    return null;
+                }
+            }
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : splitStatements(readResource(SEED_RESOURCE))) {
                     statement.execute(sql);
                 }
             }

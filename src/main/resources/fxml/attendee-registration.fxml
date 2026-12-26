@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Attendee registration form (UC-1). Also opened from the Login screen for self-registration. -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="eventforge.ui.AttendeeRegistrationController" styleClass="screen" spacing="14">
+  <Label text="Register an attendee" styleClass="title"/>
+  <Label text="Fields marked * are required." styleClass="muted"/>
+  <GridPane hgap="12" vgap="10" maxWidth="520">
+    <columnConstraints><ColumnConstraints minWidth="110"/><ColumnConstraints hgrow="ALWAYS"/></columnConstraints>
+    <Label text="First name *" GridPane.rowIndex="0"/>
+    <TextField fx:id="firstName" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+    <Label text="Last name *" GridPane.rowIndex="1"/>
+    <TextField fx:id="lastName" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+    <Label text="Email *" GridPane.rowIndex="2"/>
+    <TextField fx:id="email" promptText="jane@example.com" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+    <Label text="Phone" GridPane.rowIndex="3"/>
+    <TextField fx:id="phone" promptText="Optional" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+    <Label text="Badge type *" GridPane.rowIndex="4"/>
+    <ComboBox fx:id="badgeType" promptText="Choose…" maxWidth="Infinity" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+  </GridPane>
+  <HBox spacing="10">
+    <Button text="Register" defaultButton="true" onAction="#onSubmit" styleClass="primary"/>
+    <Button text="Clear" onAction="#onClear"/>
+  </HBox>
+  <Label fx:id="result" styleClass="success"/>
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+</VBox>

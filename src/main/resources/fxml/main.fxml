@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Main window: menu on the left, the chosen screen in the centre (Design §7.1). -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane fx:id="root" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="eventforge.ui.MainController">
+  <top>
+    <HBox styleClass="top-bar" spacing="12" alignment="CENTER_LEFT">
+      <Label text="EventForge" styleClass="brand-small"/>
+      <Pane HBox.hgrow="ALWAYS"/>
+      <Label fx:id="signedInAs" styleClass="muted"/>
+      <Button text="Log Out" onAction="#onLogout"/>
+      <padding><Insets top="8" right="16" bottom="8" left="16"/></padding>
+    </HBox>
+  </top>
+  <left>
+    <VBox fx:id="menu" styleClass="side-menu" spacing="4" prefWidth="200">
+      <padding><Insets top="12" right="8" bottom="12" left="8"/></padding>
+    </VBox>
+  </left>
+</BorderPane>

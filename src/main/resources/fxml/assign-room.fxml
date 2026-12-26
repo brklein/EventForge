@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Assign a room to an event or remove it (UC-4). Opened as a dialog from the Event List. -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="eventforge.ui.AssignRoomController" styleClass="screen" spacing="12" prefWidth="480">
+  <Label text="Assign room" styleClass="title"/>
+  <Label fx:id="eventSummary" wrapText="true"/>
+  <Label fx:id="currentRoom" styleClass="muted"/>
+  <ComboBox fx:id="room" promptText="Choose a room…" maxWidth="Infinity"/>
+  <Label text="The room must hold the event's capacity and be free at that time." styleClass="muted" wrapText="true"/>
+  <HBox spacing="10">
+    <Button fx:id="assign" text="Assign" defaultButton="true" onAction="#onAssign" styleClass="primary"/>
+    <Button fx:id="removeRoom" text="Remove Room" onAction="#onRemoveRoom" styleClass="danger"/>
+    <Button text="Close" cancelButton="true" onAction="#onClose"/>
+  </HBox>
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+</VBox>

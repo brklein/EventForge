@@ -1,0 +1,20 @@
+/* EventForge stylesheet: applied to the main window and every dialog (AppContext.STYLESHEET). */
+.root { -fx-font-size: 13px; -fx-background-color: #f6f7f9; }
+.login { -fx-background-color: #eef1f5; }
+.brand { -fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: #1f3a5f; }
+.brand-small { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white; }
+.title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1f2933; }
+.subtitle { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1f2933; }
+.muted { -fx-text-fill: #5f6b7a; }
+.success { -fx-text-fill: #1b7f3b; -fx-font-weight: bold; }
+.card { -fx-background-color: white; -fx-background-radius: 8; -fx-padding: 20;
+        -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 8, 0, 0, 2); }
+.top-bar { -fx-background-color: #1f3a5f; }
+.top-bar .muted { -fx-text-fill: #d5deea; }
+.side-menu { -fx-background-color: #e4e9f0; }
+.menu-button { -fx-background-color: transparent; -fx-alignment: CENTER_LEFT; -fx-padding: 8 12; }
+.menu-button:hover { -fx-background-color: #d3dbe6; }
+.menu-button.selected { -fx-background-color: #1f3a5f; -fx-text-fill: white; }
+.primary { -fx-background-color: #2563a8; -fx-text-fill: white; }
+.danger { -fx-text-fill: #b42318; }
+.field-error { -fx-border-color: #c62828; -fx-border-width: 2; -fx-border-radius: 3; }

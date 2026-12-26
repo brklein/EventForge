@@ -1,11 +1,16 @@
 package eventforge.service;
 
+import eventforge.dao.DataAccessException;
 import eventforge.dao.DatabaseManager;
 import eventforge.dao.EventDao;
 import eventforge.dao.RegistrationDao;
 import eventforge.model.Event;
+import eventforge.model.EventStatus;
 import eventforge.model.Registration;
+import eventforge.model.RegistrationStatus;
 import java.sql.Connection;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,12 +37,17 @@ public class RegistrationService {
 
     /** Scheduled events open for registration (UC-5 step 1). */
     public List<Event> browseEvents() {
-        throw new UnsupportedOperationException("Not implemented");
+        auth.requireAttendee();
+        return db.inTransaction(connection -> eventDao.findScheduled(connection));
     }
 
     /** Seats left: maxCapacity minus confirmed registrations. Never negative. */
     public int remainingSeats(int eventId) {
-        throw new UnsupportedOperationException("Not implemented");
+        auth.requireAttendee();
+        return db.inTransaction(connection -> {
+            Event event = loadEvent(connection, eventId);
+            return Math.max(0, event.getMaxCapacity() - registrationDao.countConfirmed(connection, eventId));
+        });
     }
 
     /**
@@ -46,7 +56,26 @@ public class RegistrationService {
      * CONFIRMED registration and returns CONFIRMED. Throws BusinessRuleException if the event is not scheduled.
      */
     public RegistrationResult register(int eventId) {
-        throw new UnsupportedOperationException("Not implemented");
+        int attendeeId = auth.requireAttendee();
+        try {
+            return db.inImmediateTransaction(connection -> {
+                Event event = loadScheduledEvent(connection, eventId);
+                if (registrationDao.findByAttendeeAndEvent(connection, attendeeId, eventId).isPresent()) {
+                    return RegistrationResult.ALREADY_REGISTERED;
+                }
+                if (!rules.hasSeat(registrationDao.countConfirmed(connection, eventId), event.getMaxCapacity())) {
+                    return RegistrationResult.FULL;
+                }
+                registrationDao.insert(connection,
+                        new Registration(attendeeId, eventId, RegistrationStatus.CONFIRMED, now()));
+                return RegistrationResult.CONFIRMED;
+            });
+        } catch (DataAccessException e) {
+            if (BusinessRuleException.isEventFull(e)) {      // the trigger caught what the check missed
+                return RegistrationResult.FULL;
+            }
+            throw BusinessRuleException.fromDatabase(e);
+        }
     }
 
     /**
@@ -54,7 +83,20 @@ public class RegistrationService {
      * BusinessRuleException if the event has a free seat (register instead) or they are already registered.
      */
     public Registration joinWaitlist(int eventId) {
-        throw new UnsupportedOperationException("Not implemented");
+        int attendeeId = auth.requireAttendee();
+        return db.inImmediateTransaction(connection -> {
+            Event event = loadScheduledEvent(connection, eventId);
+            Optional<Registration> existing = registrationDao.findByAttendeeAndEvent(connection, attendeeId, eventId);
+            if (existing.isPresent()) {
+                String where = existing.get().getStatus() == RegistrationStatus.WAITLISTED ? "on the waitlist" : "registered";
+                throw new BusinessRuleException("You are already " + where + " for \"" + event.getName() + "\".");
+            }
+            if (rules.hasSeat(registrationDao.countConfirmed(connection, eventId), event.getMaxCapacity())) {
+                throw new BusinessRuleException("\"" + event.getName() + "\" still has seats. Register instead.");
+            }
+            return registrationDao.insert(connection,
+                    new Registration(attendeeId, eventId, RegistrationStatus.WAITLISTED, now()));
+        });
     }
 
     /**
@@ -63,7 +105,16 @@ public class RegistrationService {
      * the same transaction (step 5). Throws BusinessRuleException if there is no registration to cancel.
      */
     public void cancelRegistration(int eventId) {
-        throw new UnsupportedOperationException("Not implemented");
+        int attendeeId = auth.requireAttendee();
+        db.inImmediateTransaction(connection -> {
+            Registration registration = registrationDao.findByAttendeeAndEvent(connection, attendeeId, eventId)
+                    .orElseThrow(() -> new BusinessRuleException("You are not registered for this event."));
+            registrationDao.delete(connection, registration.getRegistrationId());
+            if (registration.getStatus() == RegistrationStatus.CONFIRMED) {
+                promoteNextWaitlisted(connection, eventId);   // the freed seat goes to the oldest waitlist entry
+            }
+            return null;
+        });
     }
 
     /**
@@ -71,12 +122,23 @@ public class RegistrationService {
      * Called only inside cancelRegistration's transaction. Returns the promoted registration, or empty.
      */
     Optional<Registration> promoteNextWaitlisted(Connection connection, int eventId) {
-        throw new UnsupportedOperationException("Not implemented");
+        Event event = loadEvent(connection, eventId);
+        if (!rules.hasSeat(registrationDao.countConfirmed(connection, eventId), event.getMaxCapacity())) {
+            return Optional.empty();
+        }
+        Optional<Registration> next = registrationDao.findFirstWaitlisted(connection, eventId);
+        if (next.isEmpty()) {
+            return Optional.empty();
+        }
+        int id = next.get().getRegistrationId();
+        registrationDao.updateStatus(connection, id, RegistrationStatus.CONFIRMED, true);
+        return registrationDao.findById(connection, id);
     }
 
     /** The current attendee's registrations for "My Registrations" (UC-6 step 1). */
     public List<Registration> myRegistrations() {
-        throw new UnsupportedOperationException("Not implemented");
+        int attendeeId = auth.requireAttendee();
+        return db.inTransaction(connection -> registrationDao.findByAttendee(connection, attendeeId));
     }
 
     /**
@@ -84,6 +146,34 @@ public class RegistrationService {
      * the notices, so the in-app message shows once (Design §6.3).
      */
     public List<Registration> takePromotionNotices() {
-        throw new UnsupportedOperationException("Not implemented");
+        int attendeeId = auth.requireAttendee();
+        return db.inTransaction(connection -> {
+            List<Registration> promoted = registrationDao.findByAttendee(connection, attendeeId).stream()
+                    .filter(Registration::hasPromotionNotice)
+                    .toList();
+            for (Registration registration : promoted) {
+                registrationDao.clearPromotionNotice(connection, registration.getRegistrationId());
+            }
+            return promoted;
+        });
+    }
+
+    private Event loadEvent(Connection connection, int eventId) {
+        return eventDao.findById(connection, eventId)
+                .orElseThrow(() -> new BusinessRuleException("Event " + eventId + " no longer exists."));
+    }
+
+    /** Loads the event and refuses one that has no room yet (UC-5 precondition). */
+    private Event loadScheduledEvent(Connection connection, int eventId) {
+        Event event = loadEvent(connection, eventId);
+        if (event.getStatus() != EventStatus.SCHEDULED) {
+            throw new BusinessRuleException("\"" + event.getName() + "\" is not open for registration yet.");
+        }
+        return event;
+    }
+
+    /** Registration time, to the second, as stored in the database. */
+    private static LocalDateTime now() {
+        return LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
     }
 }

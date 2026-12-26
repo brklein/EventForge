@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The attendee's own registrations, with cancellation (UC-6). -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="eventforge.ui.MyRegistrationsController" styleClass="screen" spacing="12">
+  <Label text="My registrations" styleClass="title"/>
+  <TableView fx:id="registrations" VBox.vgrow="ALWAYS">
+    <columns>
+      <TableColumn fx:id="eventColumn" text="Event" prefWidth="260"/>
+      <TableColumn fx:id="whenColumn" text="When" prefWidth="200"/>
+      <TableColumn fx:id="statusColumn" text="Status" prefWidth="120"/>
+    </columns>
+    <placeholder><Label text="You have no registrations yet. Use Browse Events to sign up."/></placeholder>
+  </TableView>
+  <Button text="Cancel Registration" onAction="#onCancel" styleClass="danger"/>
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+</VBox>
